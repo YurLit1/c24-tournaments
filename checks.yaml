@@ -22,13 +22,13 @@ web:
 
 dpc:
   openapi: dpc/openapi.yaml
-  base: http://localhost:8090
+  base: http://localhost:8000
   items: []
   services:
     api: api
   load_s: 10
   resource:
-    path: /v1/player-rating/00000000-0000-0000-0000-000000000001
+    path: /v1/player-rating/u-player1
     ok_field: invariant_ok
   compute:
     tolerance: 1.0e-9
@@ -36,3 +36,34 @@ dpc:
     modes:
       param: mode
       values: [none, lock, local]
+
+scenario:
+  - name: web-register
+    part: web
+    user: user
+    method: POST
+    path: /v1/registrations
+    body:
+      tournament_id: t-dota
+      nickname: joint-check
+    idempotent: true
+    status: 201
+    save: registration
+  - name: dpc-match-result
+    part: dpc
+    method: POST
+    path: /v1/match-results
+    body:
+      match_id: "m-{uuid}"
+      winner_id: u-player1
+      loser_id: u-player2
+    status: 202
+    save: request
+  - name: dpc-request-state
+    part: dpc
+    method: GET
+    path: "/v1/match-results/{request}"
+    status: 200
+    expect:
+      state: done
+    wait: 120

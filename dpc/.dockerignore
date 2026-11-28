@@ -1,9 +1,0 @@
-__pycache__/
-*.pyc
-compose.yaml
-openapi.yaml
-redocly.yaml
-.redocly.lint-ignore.yaml
-migrations/
-loadtest/
-results/
