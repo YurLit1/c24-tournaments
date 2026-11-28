@@ -1,7 +1,4 @@
-"""GET /metrics in the Prometheus text format: requests by route and status, response time.
-
-Prometheus (configs/prometheus) reads it; Grafana shows the dashboard "Web project".
-"""
+"""GET /metrics in the Prometheus text format: requests by route and status, response time."""
 
 import threading
 from collections import Counter

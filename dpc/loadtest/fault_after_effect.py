@@ -29,7 +29,7 @@ def deliveries(match_id: str) -> list[str]:
 
 
 def sql(query: str) -> str:
-    return compose("exec", "-T", "postgres", "psql", "-At", "-U", "app", "-d", "tournaments", "-c", query).strip()
+    return compose("exec", "-T", "dpc-postgres", "psql", "-At", "-U", "app", "-d", "tournaments", "-c", query).strip()
 
 
 def wait_final(c: httpx.Client, location: str) -> dict:
