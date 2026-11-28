@@ -5,8 +5,8 @@ import uuid
 
 import httpx
 
-WINNER = "00000000-0000-0000-0000-000000000007"
-LOSER = "00000000-0000-0000-0000-000000000008"
+WINNER = "u-player2"
+LOSER = "u-player3"
 FINAL = {"done", "rejected", "failed"}
 
 
@@ -29,7 +29,7 @@ def deliveries(match_id: str) -> list[str]:
 
 
 def sql(query: str) -> str:
-    return compose("exec", "-T", "dpc-postgres", "psql", "-At", "-U", "app", "-d", "tournaments", "-c", query).strip()
+    return compose("exec", "-T", "dpc-postgres", "psql", "-At", "-U", "app", "-d", "app", "-c", query).strip()
 
 
 def wait_final(c: httpx.Client, location: str) -> dict:
@@ -43,18 +43,16 @@ def wait_final(c: httpx.Client, location: str) -> dict:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--base", default="http://localhost:8090")
+    ap.add_argument("--base", default="http://localhost:8000")
     ap.add_argument("--token", default="dev-token")
     a = ap.parse_args()
 
     with httpx.Client(base_url=a.base, headers={"Authorization": f"Bearer {a.token}"}, timeout=30) as c:
-        health = c.get("/health").json()
-        print(f"execution={health['execution']} ray_connected={health['ray_connected']}")
         season = c.get("/v1/season-awards").json()["season"]
         hits_before = ray_fault_hits()
 
         while True:
-            match_id = str(uuid.uuid4())
+            match_id = f"m-{uuid.uuid4().hex[:12]}"
             compose("exec", "-T", "api", "touch", "/faults/after_effect_before_ack")
             started = time.perf_counter()
             r = c.post("/v1/match-results", json={"match_id": match_id, "winner_id": WINNER, "loser_id": LOSER})

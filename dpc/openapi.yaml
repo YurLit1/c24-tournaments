@@ -9,7 +9,7 @@ info:
     name: MIT
     identifier: MIT
 servers:
-  - url: http://localhost:8090
+  - url: http://localhost:8000
     description: сервіс api
 tags:
   - name: dpc
@@ -31,7 +31,33 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Health' }
               examples:
-                ok: { value: { status: ok, instance: app-a } }
+                ok: { value: { status: ok, instance: api } }
+
+  /metrics:
+    get:
+      tags: [service]
+      operationId: getMetrics
+      summary: Перцентилі затримки, запити в обробці, довжина черги
+      security: []
+      responses:
+        '200':
+          description: Метрики
+          content:
+            application/json:
+              schema: { type: object }
+
+  /metrics/prom:
+    get:
+      tags: [service]
+      operationId: getMetricsPrometheus
+      summary: Ті самі метрики у форматі Prometheus
+      security: []
+      responses:
+        '200':
+          description: Метрики
+          content:
+            text/plain:
+              schema: { type: string }
 
   /v1/match-results:
     post:
@@ -40,12 +66,11 @@ paths:
       summary: Прийняти результат матчу в чергу (DPC)
       x-course: receiver
       description: |
-        Сервіс api (http://localhost:8090). Запит записується зі станом `queued` і ставиться
+        Запит записується зі станом `queued` і ставиться
         в обмежену чергу місткістю QUEUE_CAPACITY; відповідь 202 надсилається до обробки.
         Обробник проходить повільну перевірку на ігровому сервері (100–500 мс) і змінює
         рейтинги гравців. Стани: queued → processing → done | rejected | failed.
         Якщо черга заповнена — одразу 429 з Retry-After.
-      servers: [{ url: http://localhost:8090 }]
       security: [{ Bearer: [] }]
       requestBody:
         required: true
@@ -56,9 +81,9 @@ paths:
               normal:
                 summary: Гравець 1 переміг гравця 2 у новому матчі
                 value:
-                  match_id: '{uuid}'
-                  winner_id: 00000000-0000-0000-0000-000000000001
-                  loser_id: 00000000-0000-0000-0000-000000000002
+                  match_id: 'm-{uuid}'
+                  winner_id: u-player1
+                  loser_id: u-player2
       responses:
         '202':
           description: Запит прийнято в чергу
@@ -80,7 +105,7 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
               examples:
                 noToken:
-                  value: { type: about:blank, title: Unauthorized, status: 401, detail: Missing or invalid bearer token, instance: /v1/match-results }
+                  value: { type: 'https://example.edu/problems/unauthorized', title: API token required, status: 401, instance: /v1/match-results }
         '422': { $ref: '#/components/responses/Problem' }
         '429':
           description: Черга заповнена, запит не прийнято
@@ -94,7 +119,7 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
               examples:
                 full:
-                  value: { type: about:blank, title: Queue is full, status: 429, detail: 'Queue capacity 50 reached, retry later', instance: /v1/match-results }
+                  value: { type: 'https://example.edu/problems/queue-full', title: Queue is full, status: 429, detail: 'Queue capacity 50 reached, retry later', instance: /v1/match-results }
 
   /v1/match-results/{request_id}:
     get:
@@ -102,7 +127,6 @@ paths:
       operationId: getMatchResult
       summary: Стан запиту на результат матчу (DPC)
       x-course: request-state
-      servers: [{ url: http://localhost:8090 }]
       security: [{ Bearer: [] }]
       parameters:
         - name: request_id
@@ -120,9 +144,9 @@ paths:
                 done:
                   value:
                     id: 3f0c6a51-7d2e-4f8a-b1c4-5e6d7f8a9b0c
-                    match_id: 20000000-0000-0000-0000-000000000001
-                    winner_id: 00000000-0000-0000-0000-000000000001
-                    loser_id: 00000000-0000-0000-0000-000000000002
+                    match_id: m-final
+                    winner_id: u-player2
+                    loser_id: u-player3
                     state: done
                     reason: null
                     created_at: '2026-10-19T10:00:00.000000+00:00'
@@ -136,14 +160,13 @@ paths:
       operationId: getPlayerRating
       summary: Рейтинг гравця (спільний ресурс DPC) і перевірка інваріанта
       x-course: resource-state
-      servers: [{ url: http://localhost:8090 }]
       security: [{ Bearer: [] }]
       parameters:
         - name: player_id
           in: path
           required: true
-          schema: { type: string, format: uuid }
-          example: 00000000-0000-0000-0000-000000000001
+          schema: { type: string }
+          example: u-player1
       responses:
         '200':
           description: Рейтинг і версія
@@ -151,7 +174,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/PlayerRating' }
               examples:
-                rating: { value: { player_id: 00000000-0000-0000-0000-000000000001, rating: 1516, version: 1, invariant_ok: true } }
+                rating: { value: { player_id: u-player1, rating: 1516, version: 1, invariant_ok: true } }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
 
@@ -164,7 +187,6 @@ paths:
         Інтеграл N(t) = N0 + N1·cos(πt/84) на [a; b], n частин, workers процесів.
         mode — спосіб об'єднання сум: local (локальні суми), lock (спільна сума з блокуванням),
         none (спільна сума без синхронізації, лише для досліду О2.4). pool=warm — пул процесів, створений заздалегідь.
-      servers: [{ url: http://localhost:8090 }]
       security: [{ Bearer: [] }]
       requestBody:
         required: true
@@ -199,7 +221,6 @@ paths:
       tags: [dpc]
       operationId: getCompute
       summary: Результат розрахунку
-      servers: [{ url: http://localhost:8090 }]
       security: [{ Bearer: [] }]
       parameters:
         - name: job_id
@@ -221,7 +242,6 @@ paths:
       tags: [dpc]
       operationId: listSeasonAwards
       summary: Видані сезонні нагороди (ефект ЛР3, ключ player_id + season)
-      servers: [{ url: http://localhost:8090 }]
       security: [{ Bearer: [] }]
       parameters:
         - name: season
@@ -245,7 +265,6 @@ paths:
       description: |
         В одній транзакції: захист від повтору за match_id, зміна рейтингів, сезонна нагорода за (player_id, season),
         запис рішення. Повторна доставка того самого ефекту повертає збережене рішення з repeat=true.
-      servers: [{ url: http://localhost:8090 }]
       security: [{ Bearer: [] }]
       requestBody:
         required: true
@@ -256,9 +275,9 @@ paths:
               normal:
                 value:
                   request_id: 3f0c6a51-7d2e-4f8a-b1c4-5e6d7f8a9b0c
-                  match_id: 20000000-0000-0000-0000-000000000001
-                  winner_id: 00000000-0000-0000-0000-000000000001
-                  loser_id: 00000000-0000-0000-0000-000000000002
+                  match_id: m-final
+                  winner_id: u-player2
+                  loser_id: u-player3
                   season: 2026-autumn
       responses:
         '200':
@@ -274,7 +293,7 @@ components:
     Bearer:
       type: http
       scheme: bearer
-      description: Токен сервісу api (DPC), API_TOKEN із .env (типово dev-token)
+      description: Токен сервісу api, змінна API_TOKEN (типово dev-token)
 
   responses:
     Problem:
@@ -284,7 +303,7 @@ components:
           schema: { $ref: '#/components/schemas/Problem' }
           examples:
             invalid:
-              value: { type: about:blank, title: Invalid data, status: 422, detail: 'body.winner_id: Field required', instance: /v1/match-results }
+              value: { type: 'https://example.edu/problems/invalid-request', title: Invalid request, status: 400, instance: /v1/match-results, errors: [{ field: body.winner_id, message: Field required }] }
 
   schemas:
     Problem:
@@ -292,26 +311,34 @@ components:
       description: Problem Details (RFC 9457)
       required: [type, title, status]
       properties:
-        type: { type: string, example: about:blank }
+        type: { type: string, example: 'https://example.edu/problems/invalid-request' }
         title: { type: string }
         status: { type: integer }
         detail: { type: string }
         instance: { type: string }
+        errors:
+          type: array
+          description: Помилки полів запиту (400)
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              message: { type: string }
 
     Health:
       type: object
       required: [status, instance]
       properties:
         status: { type: string, enum: [ok] }
-        instance: { type: string, description: 'app-a або app-b' }
+        instance: { type: string, example: api }
 
     MatchResultCreate:
       type: object
       required: [match_id, winner_id, loser_id]
       properties:
-        match_id: { type: string, format: uuid }
-        winner_id: { type: string, format: uuid, description: player_id переможця }
-        loser_id: { type: string, format: uuid, description: 'player_id переможеного, не дорівнює winner_id' }
+        match_id: { type: string, minLength: 1, maxLength: 64, description: match_id частини Web }
+        winner_id: { type: string, minLength: 1, maxLength: 64, description: 'player_id переможця (id користувача Web)' }
+        loser_id: { type: string, minLength: 1, maxLength: 64, description: 'player_id переможеного, не дорівнює winner_id' }
 
     MatchResultAccepted:
       type: object
@@ -325,9 +352,9 @@ components:
       required: [id, match_id, winner_id, loser_id, state, created_at, updated_at]
       properties:
         id: { type: string, format: uuid }
-        match_id: { type: string, format: uuid }
-        winner_id: { type: string, format: uuid }
-        loser_id: { type: string, format: uuid }
+        match_id: { type: string }
+        winner_id: { type: string }
+        loser_id: { type: string }
         state: { type: string, enum: [queued, processing, done, rejected, failed] }
         reason: { type: [string, 'null'], description: Причина rejected або failed }
         created_at: { type: string, format: date-time }
@@ -337,7 +364,7 @@ components:
       type: object
       required: [player_id, rating, version, invariant_ok]
       properties:
-        player_id: { type: string, format: uuid }
+        player_id: { type: string }
         rating: { type: integer }
         version: { type: integer, minimum: 0, description: Кількість застосованих змін рейтингу }
         invariant_ok:
@@ -389,9 +416,9 @@ components:
           items:
             type: object
             properties:
-              player_id: { type: string, format: uuid }
+              player_id: { type: string }
               season: { type: string }
-              match_id: { type: string, format: uuid }
+              match_id: { type: string }
               request_id: { type: string, format: uuid }
               awarded_at: { type: string, format: date-time }
 
@@ -400,9 +427,9 @@ components:
       required: [request_id, match_id, winner_id, loser_id, season]
       properties:
         request_id: { type: string, format: uuid }
-        match_id: { type: string, format: uuid }
-        winner_id: { type: string, format: uuid }
-        loser_id: { type: string, format: uuid }
+        match_id: { type: string }
+        winner_id: { type: string }
+        loser_id: { type: string }
         season: { type: string }
 
     EffectDecision:
@@ -410,7 +437,7 @@ components:
       required: [request_id, match_id, delta, awarded, repeat]
       properties:
         request_id: { type: string, format: uuid }
-        match_id: { type: string, format: uuid }
+        match_id: { type: string }
         delta: { type: integer, description: Зміна рейтингу переможця }
         awarded: { type: boolean, description: Чи видано сезонну нагороду цим ефектом }
         repeat: { type: boolean, description: Повторна доставка — повернуто збережене рішення }

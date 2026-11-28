@@ -1,63 +1,86 @@
-x-dpc: &dpc
-  build: .
+x-api: &api
+  build: ./api
   image: c24-dpc:dev
-  environment:
-    DATABASE_URL: postgresql://app:app@dpc-postgres:5432/tournaments
-    QUEUE_CAPACITY: ${QUEUE_CAPACITY:-50}
-    WORKERS: ${WORKERS:-4}
-    RATING_SYNC: ${RATING_SYNC:-lock}
+  environment: &api-env
+    DATABASE_URL: postgresql://app:app@dpc-postgres:5432/app
+    POOL_SIZE: ${DPC_POOL_SIZE:-20}
     API_TOKEN: ${API_TOKEN:-dev-token}
-    EXECUTION: ${EXECUTION:-ray}
+    CLIENT_ORIGIN: ${DPC_CLIENT_ORIGIN:-http://localhost:8083}
     RAY_ADDRESS: ray://ray-head:10001
     RECEIVER_URL: http://api:8000
+    QUEUE_CAPACITY: ${QUEUE_CAPACITY:-50}
+    WORKERS: ${WORKERS:-4}
+    RESOURCE_MODE: ${RESOURCE_MODE:-locked}
+    EXECUTION: ${EXECUTION:-ray}
     SEASON: ${SEASON:-2026-autumn}
     FAULTS: "on"
-  volumes: ["dpc-faults:/faults"]
+  volumes:
+    - dpc-faults:/faults
   shm_size: 1g
   restart: unless-stopped
 
 services:
   dpc-postgres:
-    image: postgres:16
+    image: postgres:17.11
     environment:
-      POSTGRES_DB: tournaments
       POSTGRES_USER: app
       POSTGRES_PASSWORD: app
-    ports: ["${DPC_POSTGRES_PORT:-5433}:5432"]
-    volumes: [dpc-pgdata:/var/lib/postgresql/data]
+      POSTGRES_DB: app
+    ports:
+      - "${DPC_POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - dpc-pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U app -d tournaments"]
+      test: ["CMD-SHELL", "pg_isready -U app"]
       interval: 2s
       retries: 30
 
   dpc-migrate:
-    image: flyway/flyway:10
-    command: >
-      -url=jdbc:postgresql://dpc-postgres:5432/tournaments
-      -user=app -password=app
-      -connectRetries=30 migrate
-    volumes: ["./migrations:/flyway/sql:ro"]
+    image: postgres:17.11
+    command: ["sh", "/migrate/migrate.sh"]
+    environment:
+      DATABASE_URL: postgresql://app:app@dpc-postgres:5432/app
+      MIGRATIONS_DIR: /migrations
+    volumes:
+      - ./configs/migrate:/migrate:ro
+      - ./migrations:/migrations:ro
     depends_on:
-      dpc-postgres: { condition: service_healthy }
+      dpc-postgres:
+        condition: service_healthy
+    restart: "no"
 
   api:
-    <<: *dpc
-    ports: ["${API_PORT:-8090}:8000"]
-    cap_add: [SYS_PTRACE]
+    <<: *api
+    environment:
+      <<: *api-env
+      INSTANCE: api
+    ports:
+      - "${API_PORT:-8000}:8000"
+    cap_add:
+      - SYS_PTRACE
+    stop_grace_period: 120s
     depends_on:
-      dpc-migrate: { condition: service_completed_successfully }
-      ray-head: { condition: service_started }
+      dpc-migrate:
+        condition: service_completed_successfully
 
   ray-head:
-    <<: *dpc
+    <<: *api
     command: ["ray", "start", "--head", "--port=6379", "--ray-client-server-port=10001",
-              "--dashboard-host=0.0.0.0", "--num-cpus=${RAY_HEAD_CPUS:-1}", "--block"]
-    ports: ["${RAY_DASHBOARD_PORT:-8265}:8265"]
+              "--dashboard-host=0.0.0.0", "--num-cpus=1", "--block"]
+    environment:
+      <<: *api-env
+      INSTANCE: ray-head
+    ports:
+      - "${RAY_DASHBOARD_PORT:-8265}:8265"
 
   ray-worker:
-    <<: *dpc
-    command: ["ray", "start", "--address=ray-head:6379", "--num-cpus=${RAY_WORKER_CPUS:-2}", "--block"]
-    depends_on: [ray-head]
+    <<: *api
+    command: ["ray", "start", "--address=ray-head:6379", "--num-cpus=2", "--block"]
+    environment:
+      <<: *api-env
+      INSTANCE: ray-worker
+    depends_on:
+      - ray-head
 
 volumes:
   dpc-pgdata:
