@@ -18,3 +18,18 @@ async def get_own(conn: AsyncConnection, registration_id: str, user_id: str) -> 
     cur = await conn.execute(f"SELECT {COLUMNS} FROM registration WHERE id = %s AND user_id = %s",
                              (registration_id, user_id))
     return await cur.fetchone()
+
+
+async def update_nickname(conn: AsyncConnection, registration_id: str, user_id: str,
+                          nickname: str) -> dict[str, Any] | None:
+    cur = await conn.execute(
+        "UPDATE registration SET nickname = %s, version = version + 1 "
+        "WHERE id = %s AND user_id = %s AND status IN ('held', 'confirmed') "
+        f"RETURNING {COLUMNS}", (nickname, registration_id, user_id))
+    return await cur.fetchone()
+
+
+async def owned(conn: AsyncConnection, registration_id: str, user_id: str) -> bool:
+    cur = await conn.execute("SELECT 1 FROM registration WHERE id = %s AND user_id = %s",
+                             (registration_id, user_id))
+    return await cur.fetchone() is not None

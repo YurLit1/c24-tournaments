@@ -5,7 +5,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 
 from ..core.problems import MEDIA_TYPE
-from ..schemas import RegistrationCreate
+from ..schemas import RegistrationCreate, RegistrationUpdate
 from ..services import registrations
 from .deps import current_user
 
@@ -34,3 +34,9 @@ async def create_registration(request: Request, body: RegistrationCreate,
 @router.get("/registrations/{registration_id}")
 async def get_registration(registration_id: str, user: dict[str, Any] = Depends(current_user)) -> JSONResponse:
     return JSONResponse(jsonable_encoder(await registrations.get_own(user["id"], registration_id)))
+
+
+@router.patch("/registrations/{registration_id}")
+async def update_registration(registration_id: str, body: RegistrationUpdate,
+                              user: dict[str, Any] = Depends(current_user)) -> JSONResponse:
+    return JSONResponse(jsonable_encoder(await registrations.update(user["id"], registration_id, body)))

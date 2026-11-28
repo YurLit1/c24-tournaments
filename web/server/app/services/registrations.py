@@ -7,7 +7,7 @@ from psycopg import AsyncConnection, errors
 from ..core import db
 from ..core.problems import Problem
 from ..repositories import registrations, tournaments
-from ..schemas import RegistrationCreate
+from ..schemas import RegistrationCreate, RegistrationUpdate
 from . import idempotency
 
 HOLD_MINUTES = 15
@@ -64,4 +64,21 @@ async def get_own(user_id: str, registration_id: str) -> dict[str, Any]:
         reg = await registrations.get_own(conn, registration_id, user_id)
     if reg is None:
         raise Problem(404, "registration-not-found", "Registration not found", f"No registration {registration_id}")
+    return reg
+
+
+async def update(user_id: str, registration_id: str, body: RegistrationUpdate) -> dict[str, Any]:
+    async with db.connection() as conn:
+        async with conn.transaction():
+            try:
+                reg = await registrations.update_nickname(conn, registration_id, user_id, body.nickname)
+            except errors.UniqueViolation:
+                raise Problem(409, "nickname-taken", "Nickname is taken",
+                              "Another active registration of this tournament uses this nickname")
+            if reg is None:
+                if not await registrations.owned(conn, registration_id, user_id):
+                    raise Problem(404, "registration-not-found", "Registration not found",
+                                  f"No registration {registration_id}")
+                raise Problem(409, "registration-not-active", "Registration is not active",
+                              "Only a held or confirmed registration can be changed")
     return reg

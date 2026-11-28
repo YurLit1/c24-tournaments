@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .core import config, db, metrics, middleware, problems
 from .core.jsonlog import log
-from .routers import auth, registrations, service
+from .routers import auth, matches, registrations, service
 from .services import idempotency
 
 
@@ -28,7 +28,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 middleware.install(app)
 problems.install(app)
-for router in (service.router, metrics.router, auth.router, registrations.router):
+for router in (service.router, metrics.router, auth.router, registrations.router, matches.router):
     app.include_router(router)
 app.add_middleware(
     CORSMiddleware,

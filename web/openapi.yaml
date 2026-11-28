@@ -22,6 +22,8 @@ tags:
     description: Вхід, вихід і поточний користувач
   - name: tournaments
     description: Турніри й реєстрації гравців
+  - name: matches
+    description: Матчі, результат фіксує організатор
 
 paths:
   /health:
@@ -324,6 +326,114 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+    patch:
+      tags:
+        - tournaments
+      operationId: updateRegistration
+      summary: Змінити нікнейм власної реєстрації
+      description: |
+        Змінюється лише nickname. Поля власника, стану чи версії в тілі відхиляються з 422.
+        Власник перевіряється в умові UPDATE, тому чужа й відсутня реєстрація дають однаковий 404.
+      x-course: update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegistrationUpdate"
+            examples:
+              normal:
+                summary: Новий нікнейм
+                value:
+                  nickname: neo-one
+              forbidden:
+                summary: Спроба змінити стан і власника, 422
+                value:
+                  nickname: neo-one
+                  status: confirmed
+                  user_id: u-player2
+      responses:
+        "200":
+          description: Нікнейм змінено, версія зросла на 1
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Registration"
+              examples:
+                renamed:
+                  value:
+                    id: 6f1c2a7e-3b0d-4c55-9a43-2f1d0e9b8c71
+                    tournament_id: t-dota
+                    nickname: neo-one
+                    status: held
+                    version: 2
+                    created_at: "2026-10-29T10:00:00Z"
+                    expires_at: "2026-10-29T10:15:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+
+  /v1/matches/{id}/result:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      tags:
+        - matches
+      operationId: recordMatchResult
+      summary: Зафіксувати результат матчу (лише роль staff)
+      description: |
+        Функція персоналу. Роль перевіряє сервер: гравець отримує 403. Результат фіксується один раз
+        умовним UPDATE зі status = scheduled, повторна спроба дає 409.
+      x-course: staff-action
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MatchResult"
+            examples:
+              normal:
+                summary: Переможець фінального матчу m-final
+                value:
+                  winner_reg_id: r-final-a
+      responses:
+        "200":
+          description: Результат зафіксовано
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Match"
+              examples:
+                finished:
+                  value:
+                    id: m-final
+                    tournament_id: t-final
+                    round: 1
+                    a_reg_id: r-final-a
+                    b_reg_id: r-final-b
+                    winner_reg_id: r-final-a
+                    status: finished
+                    finished_at: "2026-11-14T12:00:00Z"
+                    version: 2
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
 
 components:
   securitySchemes:
@@ -429,6 +539,7 @@ components:
           type: boolean
     RegistrationCreate:
       type: object
+      additionalProperties: false
       required:
         - tournament_id
         - nickname
@@ -439,6 +550,63 @@ components:
           type: string
           minLength: 3
           maxLength: 32
+    RegistrationUpdate:
+      type: object
+      description: Приймається лише nickname, будь-яке інше поле (власник, стан, версія) відхиляється з 422
+      required:
+        - nickname
+      properties:
+        nickname:
+          type: string
+          minLength: 3
+          maxLength: 32
+    MatchResult:
+      type: object
+      additionalProperties: false
+      required:
+        - winner_reg_id
+      properties:
+        winner_reg_id:
+          type: string
+          description: Реєстрація переможця, одна з двох у матчі
+    Match:
+      type: object
+      required:
+        - id
+        - tournament_id
+        - round
+        - a_reg_id
+        - b_reg_id
+        - status
+        - version
+      properties:
+        id:
+          type: string
+        tournament_id:
+          type: string
+        round:
+          type: integer
+          minimum: 1
+        a_reg_id:
+          type: string
+        b_reg_id:
+          type: string
+        winner_reg_id:
+          type:
+            - string
+            - "null"
+        status:
+          type: string
+          enum:
+            - scheduled
+            - finished
+        finished_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        version:
+          type: integer
     Registration:
       type: object
       required:
@@ -512,6 +680,20 @@ components:
                 status: 401
                 detail: "Authorization: Bearer <token> is required"
                 instance: /v1/me
+    Forbidden:
+      description: Дія доступна лише ролі staff
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            notStaff:
+              value:
+                type: https://example.edu/problems/forbidden
+                title: Forbidden
+                status: 403
+                detail: This action requires the staff role
+                instance: /v1/matches/m-final/result
     NotFound:
       description: Не знайдено (або чужий об'єкт)
       content:
@@ -527,7 +709,7 @@ components:
                 detail: No tournament t-none
                 instance: /v1/registrations
     Conflict:
-      description: Місць немає, реєстрацію закрито, гравець чи нікнейм уже зареєстровані або запит із цим ключем ще обробляється
+      description: Місць немає, реєстрацію закрито, гравець чи нікнейм уже зареєстровані, запит із цим ключем ще обробляється або результат матчу вже зафіксовано
       headers:
         Retry-After:
           $ref: "#/components/headers/RetryAfter"
@@ -551,7 +733,7 @@ components:
                 detail: A request with this Idempotency-Key is still being processed
                 instance: /v1/registrations
     Unprocessable:
-      description: Неправильні дані (нікнейм поза 3–32 символами, немає обов'язкового поля) або той самий ключ з іншим тілом
+      description: Неправильні дані (нікнейм поза 3–32 символами, немає обов'язкового поля, зайве поле власника, стану чи версії) або той самий ключ з іншим тілом
       content:
         application/problem+json:
           schema:
