@@ -5,8 +5,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import auth, config, db, idempotency, metrics, middleware, problems, registrations, service
-from .jsonlog import log
+from .core import config, db, metrics, middleware, problems
+from .core.jsonlog import log
+from .routers import auth, registrations, service
+from .services import idempotency
 
 
 @asynccontextmanager
@@ -26,10 +28,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 middleware.install(app)
 problems.install(app)
-app.include_router(service.router)
-app.include_router(metrics.router)
-app.include_router(auth.router)
-app.include_router(registrations.router)
+for router in (service.router, metrics.router, auth.router, registrations.router):
+    app.include_router(router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[config.CLIENT_ORIGIN, config.CLIENT_ORIGIN.replace("localhost", "127.0.0.1")],

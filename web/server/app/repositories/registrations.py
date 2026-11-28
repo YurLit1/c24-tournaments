@@ -1,0 +1,20 @@
+from typing import Any
+
+from psycopg import AsyncConnection
+
+COLUMNS = "id, tournament_id, nickname, status, version, created_at, expires_at"
+
+
+async def create(conn: AsyncConnection, user_id: str, tournament_id: str, nickname: str,
+                 hold_minutes: int) -> dict[str, Any]:
+    cur = await conn.execute(
+        "INSERT INTO registration (user_id, tournament_id, nickname, status, expires_at) "
+        "VALUES (%s, %s, %s, 'held', now() + make_interval(mins => %s)) "
+        f"RETURNING {COLUMNS}", (user_id, tournament_id, nickname, hold_minutes))
+    return await cur.fetchone()
+
+
+async def get_own(conn: AsyncConnection, registration_id: str, user_id: str) -> dict[str, Any] | None:
+    cur = await conn.execute(f"SELECT {COLUMNS} FROM registration WHERE id = %s AND user_id = %s",
+                             (registration_id, user_id))
+    return await cur.fetchone()
