@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Path
 from fastapi.responses import JSONResponse
 
 from ..core.auth import require_token
@@ -16,7 +18,7 @@ async def start(body: ComputeIn) -> JSONResponse:
 
 
 @router.get("/{job_id}")
-async def get(job_id: str) -> JSONResponse:
+async def get(job_id: Annotated[str, Path(max_length=64)]) -> JSONResponse:
     job = compute.get(job_id)
     if job is None:
         raise Problem(404, "compute-job-not-found", "Compute job not found", f"No compute job {job_id}")

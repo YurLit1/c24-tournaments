@@ -36,7 +36,7 @@ printf '%s\n' "$LAST" | grep -qi '^location: /v1/registrations/' && echo "OK   L
 LOC=$(printf '%s\n' "$LAST" | grep -i '^location:' | awk '{print $2}')
 expect "GET власну реєстрацію"              200 application/json         "$BASE$LOC" -H "$P1"
 expect "GET чужу реєстрацію"                404 application/problem+json "$BASE$LOC" -H "$P2"
-expect "POST: повторна реєстрація"          409 application/problem+json -X POST "$BASE/v1/registrations" -H "$P1" -H "$(key)" -H "$JSON" -d '{"tournament_id":"t-cs2","nickname":"neo2"}'
+expect "POST: зайнятий нікнейм"             409 application/problem+json -X POST "$BASE/v1/registrations" -H "$P2" -H "$(key)" -H "$JSON" -d '{"tournament_id":"t-cs2","nickname":"NEO"}'
 expect "POST: пошкоджений JSON"             400 application/problem+json -X POST "$BASE/v1/registrations" -H "$P1" -H "$(key)" -H "$JSON" -d '{bad json'
 expect "POST: короткий нікнейм"             422 application/problem+json -X POST "$BASE/v1/registrations" -H "$P1" -H "$(key)" -H "$JSON" -d '{"tournament_id":"t-cs2","nickname":"x"}'
 expect "POST: турніру немає"                404 application/problem+json -X POST "$BASE/v1/registrations" -H "$P1" -H "$(key)" -H "$JSON" -d '{"tournament_id":"t-none","nickname":"neo"}'

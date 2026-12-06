@@ -151,6 +151,7 @@ paths:
                     reason: null
                     created_at: '2026-10-19T10:00:00.000000+00:00'
                     updated_at: '2026-10-19T10:00:00.350000+00:00'
+        '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
 
@@ -165,7 +166,7 @@ paths:
         - name: player_id
           in: path
           required: true
-          schema: { type: string }
+          schema: { type: string, maxLength: 64, pattern: '^[A-Za-z0-9._:-]+$' }
           example: u-player1
       responses:
         '200':
@@ -175,6 +176,7 @@ paths:
               schema: { $ref: '#/components/schemas/PlayerRating' }
               examples:
                 rating: { value: { player_id: u-player1, rating: 1516, version: 1, invariant_ok: true } }
+        '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
 
@@ -214,7 +216,7 @@ paths:
                     state: done
                     result: { value: 201600.000000003, reference: 201600.0, error: 3.26e-09, wall_s: 0.408, workers: 4 }
         '401': { $ref: '#/components/responses/Problem' }
-        '422': { $ref: '#/components/responses/Problem' }
+        '400': { $ref: '#/components/responses/Problem' }
 
   /v1/compute/{job_id}:
     get:
@@ -234,6 +236,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ComputeJob' }
+        '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
 
@@ -247,7 +250,7 @@ paths:
         - name: season
           in: query
           required: false
-          schema: { type: string }
+          schema: { type: string, minLength: 1, maxLength: 32, pattern: '^[A-Za-z0-9._:-]+$' }
           example: 2026-autumn
       responses:
         '200':
@@ -255,6 +258,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/SeasonAwards' }
+        '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
 
   /internal/effects:
@@ -286,7 +290,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/EffectDecision' }
         '401': { $ref: '#/components/responses/Problem' }
-        '422': { $ref: '#/components/responses/Problem' }
+        '400': { $ref: '#/components/responses/Problem' }
 
 components:
   securitySchemes:
@@ -336,9 +340,9 @@ components:
       type: object
       required: [match_id, winner_id, loser_id]
       properties:
-        match_id: { type: string, minLength: 1, maxLength: 64, description: match_id частини Web }
-        winner_id: { type: string, minLength: 1, maxLength: 64, description: 'player_id переможця (id користувача Web)' }
-        loser_id: { type: string, minLength: 1, maxLength: 64, description: 'player_id переможеного, не дорівнює winner_id' }
+        match_id: { type: string, minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9._:-]+$', description: match_id частини Web }
+        winner_id: { type: string, minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9._:-]+$', description: 'player_id переможця (id користувача Web)' }
+        loser_id: { type: string, minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9._:-]+$', description: 'player_id переможеного, не дорівнює winner_id' }
 
     MatchResultAccepted:
       type: object
@@ -431,6 +435,7 @@ components:
         winner_id: { type: string }
         loser_id: { type: string }
         season: { type: string }
+        executor: { type: string, description: 'Виконавець Ray: instance@host:pid' }
 
     EffectDecision:
       type: object

@@ -10,7 +10,9 @@ place together only one succeeds, the others go on. A separate "exists?" check b
 removal would let two of them pass it and both die.
 """
 
+import json
 import os
+from datetime import UTC, datetime
 from pathlib import Path
 
 from . import config
@@ -25,4 +27,16 @@ def fault(place: str) -> None:
     except FileNotFoundError:
         return  # not armed, or another process took it first
     log("fault.hit", place=place)
+    _to_container_log(place)
     os._exit(1)
+
+
+def _to_container_log(place: str) -> None:
+    try:
+        if os.fstat(1).st_ino == os.stat("/proc/1/fd/1").st_ino:
+            return
+        with open("/proc/1/fd/1", "a", encoding="utf-8") as out:
+            out.write(json.dumps({"time": datetime.now(UTC).isoformat(timespec="milliseconds"),
+                                  "instance": config.INSTANCE, "event": "fault.hit", "place": place}) + "\n")
+    except OSError:
+        pass

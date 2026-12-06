@@ -3,11 +3,13 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
 
+ID = r"^[A-Za-z0-9._:-]+$"
+
 
 class MatchResultIn(BaseModel):
-    match_id: str = Field(min_length=1, max_length=64)
-    winner_id: str = Field(min_length=1, max_length=64)
-    loser_id: str = Field(min_length=1, max_length=64)
+    match_id: str = Field(min_length=1, max_length=64, pattern=ID)
+    winner_id: str = Field(min_length=1, max_length=64, pattern=ID)
+    loser_id: str = Field(min_length=1, max_length=64, pattern=ID)
 
     @model_validator(mode="after")
     def different_players(self) -> "MatchResultIn":
@@ -18,7 +20,8 @@ class MatchResultIn(BaseModel):
 
 class EffectIn(MatchResultIn):
     request_id: UUID
-    season: str = Field(min_length=1, max_length=32)
+    season: str = Field(min_length=1, max_length=32, pattern=ID)
+    executor: str | None = Field(default=None, max_length=128, pattern=r"^[A-Za-z0-9._:@-]+$")
 
 
 class ComputeIn(BaseModel):
