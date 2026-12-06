@@ -2,6 +2,8 @@ web:
   openapi: web/openapi.yaml
   base: http://localhost:8080
   items: []
+  roles:
+    staff-action: {method: POST, path: /v1/matches/m-final/result}
   role_names:
     user: user
     staff: staff
@@ -25,6 +27,8 @@ dpc:
   base: http://localhost:8000
   items: []
   services:
+    ray-head: ray-head
+    ray-worker: ray-worker
     api: api
   load_s: 10
   resource:
@@ -40,7 +44,7 @@ dpc:
 scenario:
   - name: web-register
     part: web
-    user: user
+    user: reader
     method: POST
     path: /v1/registrations
     body:

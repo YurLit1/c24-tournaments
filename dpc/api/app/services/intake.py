@@ -26,7 +26,7 @@ def _connect_ray() -> None:
 
     for _ in range(60):
         try:
-            ray.init(address=config.RAY_ADDRESS, log_to_driver=False)
+            ray.init(address=config.RAY_ADDRESS, log_to_driver=True)
             return
         except Exception:
             time.sleep(2)

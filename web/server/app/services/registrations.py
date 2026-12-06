@@ -34,8 +34,8 @@ async def _register(conn: AsyncConnection, user_id: str, body: RegistrationCreat
     try:
         return await registrations.create(conn, user_id, body.tournament_id, body.nickname, HOLD_MINUTES)
     except errors.UniqueViolation:
-        raise Problem(409, "already-registered", "Already registered",
-                      "Active registration of this player or this nickname already exists")
+        raise Problem(409, "nickname-taken", "Nickname is taken",
+                      "Another active registration of this tournament uses this nickname")
     except errors.CheckViolation:
         raise Problem(422, "invalid-request", "Invalid request data", "Registration violates a data constraint")
 

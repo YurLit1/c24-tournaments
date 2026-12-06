@@ -40,9 +40,9 @@ check "позначка повтору Idempotent-Replayed" "$(header idempotent
 expect "той самий ключ, інше тіло"              422 -X POST "$B/v1/registrations" -H "$P1" -H "Idempotency-Key: $K1" -H "$JSON" -d '{"tournament_id":"t-cs2","nickname":"neo2"}'
 
 K2=$(newkey)
-expect "новий ключ, гравець уже зареєстрований" 409 -X POST "$A/v1/registrations" -H "$P1" -H "Idempotency-Key: $K2" -H "$JSON" -d '{"tournament_id":"t-cs2","nickname":"neo3"}'
+expect "новий ключ, нікнейм уже зайнятий"     409 -X POST "$A/v1/registrations" -H "$P2" -H "Idempotency-Key: $K2" -H "$JSON" -d '{"tournament_id":"t-cs2","nickname":"neo"}'
 REFUSED=$(body)
-expect "повтор відмови з тим самим ключем"      409 -X POST "$B/v1/registrations" -H "$P1" -H "Idempotency-Key: $K2" -H "$JSON" -d '{"tournament_id":"t-cs2","nickname":"neo3"}'
+expect "повтор відмови з тим самим ключем"      409 -X POST "$B/v1/registrations" -H "$P2" -H "Idempotency-Key: $K2" -H "$JSON" -d '{"tournament_id":"t-cs2","nickname":"neo"}'
 check "збережена відмова та сама" "$(body)" "$REFUSED"
 
 K3=$(newkey)
