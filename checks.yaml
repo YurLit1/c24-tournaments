@@ -1,7 +1,8 @@
 web:
   openapi: web/openapi.yaml
   base: http://localhost:8080
-  items: []
+  items:
+    - О1.6
   roles:
     staff-action: {method: POST, path: /v1/matches/m-final/result}
   role_names:
