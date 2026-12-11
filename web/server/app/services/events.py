@@ -4,12 +4,21 @@ from typing import Any
 from psycopg import AsyncConnection
 
 from ..core import config
-from ..repositories import outbox
+from ..repositories import notifications, outbox
 
 
 async def domain(conn: AsyncConnection, type_: str, entity_type: str, entity_id: str, version: int,
                  data: dict[str, Any]) -> str:
     return await outbox.add(conn, config.EVENTS_TOPIC, type_, entity_type, entity_id, version, data)
+
+
+async def notify(conn: AsyncConnection, user_id: str, type_: str, data: dict[str, Any], cause_event_id: str) -> None:
+    row = await notifications.add(conn, user_id, type_, data, cause_event_id)
+    if row is None:
+        return
+    payload = {"id": row["id"], "user_id": user_id, "type": type_, "data": data,
+               "created_at": row["created_at"].isoformat()}
+    await outbox.add(conn, config.NOTIFICATIONS_TOPIC, "notification", "user", user_id, row["id"], payload)
 
 
 def envelope(row: dict[str, Any]) -> dict[str, Any]:

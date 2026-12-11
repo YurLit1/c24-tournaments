@@ -261,6 +261,54 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
 
+  /v1/reports/main/refresh:
+    post:
+      tags: [dpc]
+      operationId: refreshReport
+      summary: Запустити пакетний звіт Spark (ЛР4)
+      security: [{ Bearer: [] }]
+      responses:
+        '202':
+          description: Задачу Spark запущено
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  run: { type: string }
+                  state: { type: string, enum: [running] }
+        '401': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+
+  /v1/reports/main:
+    get:
+      tags: [dpc]
+      operationId: getReport
+      summary: Стан і результат звіту — частка перемог за режимом, героєм і рангом
+      security: [{ Bearer: [] }]
+      responses:
+        '200':
+          description: Стан останнього запуску й рядки звіту, коли state = done
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Report' }
+        '401': { $ref: '#/components/responses/Problem' }
+
+  /v1/reports/main/reference:
+    get:
+      tags: [dpc]
+      operationId: getReportReference
+      summary: Незалежний еталон звіту без Spark
+      security: [{ Bearer: [] }]
+      responses:
+        '200':
+          description: Рядки еталона
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Report' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+
   /internal/effects:
     post:
       tags: [dpc]
@@ -436,6 +484,24 @@ components:
         loser_id: { type: string }
         season: { type: string }
         executor: { type: string, description: 'Виконавець Ray: instance@host:pid' }
+
+    Report:
+      type: object
+      required: [state, rows]
+      properties:
+        run: { type: [string, 'null'] }
+        state: { type: string, enum: [none, running, done, failed] }
+        rows:
+          type: array
+          items:
+            type: object
+            properties:
+              mode: { type: string }
+              hero: { type: string }
+              rank: { type: string }
+              games: { type: integer }
+              wins: { type: integer }
+              win_share: { type: number }
 
     EffectDecision:
       type: object
