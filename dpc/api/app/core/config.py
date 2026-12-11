@@ -25,6 +25,7 @@ CLIENT_ORIGIN = os.environ.get("CLIENT_ORIGIN", "http://localhost:8083")
 RAY_ADDRESS = os.environ.get("RAY_ADDRESS", "ray://localhost:10001")
 RAY_TIMEOUT_S = _float("RAY_TIMEOUT_S", 120)
 TASK_RETRIES = _int("TASK_RETRIES", 3)
+RESUBMITS = _int("RESUBMITS", 3)
 RECEIVER_URL = os.environ.get("RECEIVER_URL", "http://localhost:8000")
 
 QUEUE_CAPACITY = _int("QUEUE_CAPACITY", 50)

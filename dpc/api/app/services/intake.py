@@ -105,8 +105,16 @@ async def _run_on_ray(request_id: uuid.UUID, body: MatchResultIn) -> dict[str, A
     from .. import tasks
 
     await _ray_ready.wait()
-    ref = tasks.process_match.remote(str(request_id), body.match_id, body.winner_id, body.loser_id, config.SEASON)
-    return await asyncio.to_thread(ray.get, ref, timeout=config.RAY_TIMEOUT_S)
+    for attempt in range(1, config.RESUBMITS + 2):
+        ref = tasks.process_match.remote(str(request_id), body.match_id, body.winner_id, body.loser_id, config.SEASON)
+        try:
+            return await asyncio.to_thread(ray.get, ref, timeout=config.RAY_TIMEOUT_S)
+        except ray.exceptions.RayError as exc:
+            if attempt > config.RESUBMITS:
+                raise
+            log("task.resubmitted", request_id=str(request_id), attempt=attempt, error=type(exc).__name__)
+            await asyncio.sleep(2)
+    raise RuntimeError("unreachable")
 
 
 async def _process(request_id: uuid.UUID, body: MatchResultIn) -> None:
