@@ -13,11 +13,38 @@ x-api: &api
     RESOURCE_MODE: ${RESOURCE_MODE:-locked}
     EXECUTION: ${EXECUTION:-ray}
     SEASON: ${SEASON:-2026-autumn}
+    RUNNER_URL: http://spark-runner:8000
+    DATA_DIR: /data
     FAULTS: "on"
   volumes:
     - dpc-faults:/faults
+    - dpc-data:/data
   shm_size: 1g
   restart: unless-stopped
+
+x-spark: &spark
+  build:
+    context: .
+    dockerfile: spark/Dockerfile
+  image: c24-dpc-spark:dev
+  environment:
+    SPARK_CONF_DIR: /opt/spark-conf
+    DATABASE_URL: postgresql://app:app@dpc-postgres:5432/app
+    KAFKA_BOOTSTRAP: kafka:9092
+    EVENTS_TOPIC: match-results
+    WATERMARK_MINUTES: ${WATERMARK_MINUTES:-10}
+  volumes:
+    - dpc-data:/data
+    - ./spark/jobs:/jobs:ro
+    - ./configs/spark/spark-defaults.conf:/opt/spark-conf/spark-defaults.conf:ro
+  restart: unless-stopped
+
+x-spark-worker: &spark-worker
+  <<: *spark
+  command: ["spark-class", "org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077",
+            "--cores", "2", "--memory", "2g"]
+  depends_on:
+    - spark-master
 
 services:
   dpc-postgres:
@@ -31,7 +58,7 @@ services:
     volumes:
       - dpc-pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U app"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U app"]
       interval: 2s
       retries: 30
 
@@ -82,6 +109,33 @@ services:
     depends_on:
       - ray-head
 
+  dpc-seed:
+    <<: *spark
+    command: ["sh", "/tools/seed.sh"]
+    volumes:
+      - dpc-data:/data
+      - ./spark/jobs:/jobs:ro
+      - ./spark/seed.sh:/tools/seed.sh:ro
+      - ./tools/generator:/tools/generator:ro
+    restart: "no"
+
+  spark-master:
+    <<: *spark
+    command: ["spark-class", "org.apache.spark.deploy.master.Master", "--host", "spark-master"]
+    ports:
+      - "${SPARK_MASTER_UI_PORT:-8280}:8080"
+
+  spark-worker-1: *spark-worker
+  spark-worker-2: *spark-worker
+
+  spark-runner:
+    <<: *spark
+    command: ["python", "/runner/runner.py"]
+    depends_on:
+      - spark-master
+
+
 volumes:
   dpc-pgdata:
   dpc-faults:
+  dpc-data:

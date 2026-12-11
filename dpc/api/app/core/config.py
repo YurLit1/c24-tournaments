@@ -38,3 +38,6 @@ PROBLEM_BASE = os.environ.get("PROBLEM_BASE", "https://example.edu/problems/")
 
 FAULTS = os.environ.get("FAULTS", "off") == "on"
 FAULT_DIR = os.environ.get("FAULT_DIR", "/faults")
+
+RUNNER_URL = os.environ.get("RUNNER_URL", "http://localhost:8280")
+DATA_DIR = os.environ.get("DATA_DIR", "/data")

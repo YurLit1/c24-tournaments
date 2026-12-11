@@ -125,7 +125,33 @@ services:
       INSTANCE: publisher
     depends_on: *after-broker
 
+  worker:
+    <<: *server
+    command: ["python", "-m", "app.worker"]
+    environment:
+      <<: *server-env
+      INSTANCE: worker
+      GROUP_ID: worker
+    depends_on: *after-broker
+
+  external-sim:
+    build: ./tools/external-sim
+    environment:
+      SIM_NAME: payment-gateway
+      SIM_ROUTE: /charge
+      SIM_DELAY_MS: ${SIM_DELAY_MS:-2000-6000}
+      SIM_REJECT_SHARE: ${SIM_REJECT_SHARE:-0.1}
+      SIM_ERROR_SHARE: ${SIM_ERROR_SHARE:-0.05}
+      SIM_REJECT_REASONS: "картку відхилено банком|недостатньо коштів"
+      SIM_SEED: ${SIM_SEED:-}
+      SIM_STATE_FILE: /data/state.jsonl
+    volumes:
+      - simdata:/data
+    ports:
+      - "${SIM_PORT:-8090}:8000"
+    restart: unless-stopped
 
 volumes:
   pgdata:
   faults:
+  simdata:
