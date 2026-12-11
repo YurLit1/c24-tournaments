@@ -33,3 +33,19 @@ async def owned(conn: AsyncConnection, registration_id: str, user_id: str) -> bo
     cur = await conn.execute("SELECT 1 FROM registration WHERE id = %s AND user_id = %s",
                              (registration_id, user_id))
     return await cur.fetchone() is not None
+
+
+async def for_payment(conn: AsyncConnection, registration_id: str, user_id: str) -> dict[str, Any] | None:
+    cur = await conn.execute(
+        "SELECT r.id, r.status, r.version, t.fee_minor, t.currency FROM registration r "
+        "JOIN tournament t ON t.id = r.tournament_id WHERE r.id = %s AND r.user_id = %s FOR UPDATE OF r",
+        (registration_id, user_id))
+    return await cur.fetchone()
+
+
+async def confirm(conn: AsyncConnection, registration_id: str) -> dict[str, Any] | None:
+    cur = await conn.execute(
+        "UPDATE registration SET status = 'confirmed', version = version + 1 "
+        "WHERE id = %s AND status = 'held' RETURNING id, user_id, tournament_id, status, version",
+        (registration_id,))
+    return await cur.fetchone()

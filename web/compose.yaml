@@ -5,11 +5,25 @@ x-server: &server
     DATABASE_URL: postgresql://app:app@postgres:5432/app
     CLIENT_ORIGIN: ${CLIENT_ORIGIN:-http://localhost:8081}
     POOL_SIZE: ${POOL_SIZE:-10}
+    KAFKA_BOOTSTRAP: broker:9092
+    EXTERNAL_URL: http://external-sim:8000
+    EXTERNAL_ROUTE: /charge
+    FEATURE_TEAMS: ${FEATURE_TEAMS:-off}
+    DRAIN_S: ${DRAIN_S:-5}
+    FAULTS: "on"
   depends_on:
     migrate:
       condition: service_completed_successfully
   restart: unless-stopped
   stop_grace_period: 30s
+  volumes:
+    - faults:/faults
+
+x-after-broker: &after-broker
+  migrate:
+    condition: service_completed_successfully
+  broker-init:
+    condition: service_completed_successfully
 
 services:
   postgres:
@@ -23,7 +37,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U app"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U app"]
       interval: 2s
       retries: 30
 
@@ -68,5 +82,50 @@ services:
       - app-b
     restart: unless-stopped
 
+  broker:
+    image: apache/kafka:4.3.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://broker:9092,EXTERNAL://localhost:${KAFKA_HOST_PORT:-9094}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@broker:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    ports:
+      - "${KAFKA_HOST_PORT:-9094}:9094"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 3s
+      retries: 40
+    restart: unless-stopped
+
+  broker-init:
+    image: apache/kafka:4.3.1
+    command: ["sh", "/scripts/topics.sh"]
+    environment:
+      BOOTSTRAP: broker:9092
+      TOPICS: domain-events:3 notifications:3
+    volumes:
+      - ./configs/broker/kafka:/scripts:ro
+    depends_on:
+      broker:
+        condition: service_healthy
+    restart: "no"
+
+  publisher:
+    <<: *server
+    command: ["python", "-m", "app.publisher"]
+    environment:
+      <<: *server-env
+      INSTANCE: publisher
+    depends_on: *after-broker
+
+
 volumes:
   pgdata:
+  faults:

@@ -16,6 +16,7 @@ web:
     app-a: app-a
     app-b: app-b
     postgres: postgres
+    publisher: publisher
   log_fields:
     time: time
     instance: instance
@@ -50,7 +51,7 @@ scenario:
     path: /v1/registrations
     body:
       tournament_id: t-dota
-      nickname: joint-check
+      nickname: "{uuid}"
     idempotent: true
     status: 201
     save: registration
