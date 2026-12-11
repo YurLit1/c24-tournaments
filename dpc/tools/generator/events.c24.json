@@ -1,0 +1,22 @@
+{
+  "seed": 24,
+  "start": "2026-10-03T12:00:00+00:00",
+  "minutes": 360,
+  "rate_per_minute": 20,
+  "id_field": "event_id",
+  "time_field": "event_time",
+  "fields": {
+    "match_id": {"kind": "format", "template": "m-s{n:06d}"},
+    "hero": {"kind": "choice", "values": ["mage", "knight", "archer", "rogue", "healer", "golem", "pirate", "ninja"]},
+    "won": {"kind": "choice", "values": [true, false]}
+  },
+  "scenarios": {
+    "normal": {},
+    "late": {"late_share": 0.1, "late_minutes": [1, 10]},
+    "duplicates": {"duplicate_share": 0.05}
+  },
+  "tick": {
+    "after_minutes": 90,
+    "fields": {"match_id": "tick", "hero": "tick", "won": false}
+  }
+}

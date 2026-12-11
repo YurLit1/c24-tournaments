@@ -1,0 +1,27 @@
+{
+  "seed": 24,
+  "reference": {
+    "name": "modes",
+    "rows": 6,
+    "key": "mode_id",
+    "key_prefix": "mode-",
+    "key_width": 2,
+    "hot_key": "battle-royale",
+    "columns": {
+      "mode_name": {"kind": "custom", "function": "mode_name"}
+    }
+  },
+  "facts": {
+    "name": "history",
+    "rows": 20000,
+    "columns": {
+      "match_id": {"kind": "seq", "prefix": "m-", "width": 7},
+      "mode_id": {"kind": "ref", "table": "modes", "hot_share": 0.65},
+      "hero": {"kind": "choice", "values": ["mage", "knight", "archer", "rogue", "healer", "golem", "pirate", "ninja"]},
+      "rank": {"kind": "choice", "values": ["bronze", "silver", "gold", "platinum", "diamond"], "weights": [30, 30, 20, 12, 8]},
+      "start": {"kind": "timestamp", "from": "2026-10-03T12:00:00+00:00", "seconds": 604800},
+      "minutes": {"kind": "int", "min": 5, "max": 45},
+      "won": {"kind": "custom", "function": "won"}
+    }
+  }
+}

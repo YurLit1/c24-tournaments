@@ -24,6 +24,10 @@ tags:
     description: Турніри й реєстрації гравців
   - name: matches
     description: Матчі, результат фіксує організатор
+  - name: operations
+    description: Оплата внеску — довга операція (ЛР4)
+  - name: notifications
+    description: Сповіщення через WebSocket (ЛР5)
 
 paths:
   /health:
@@ -249,11 +253,11 @@ paths:
                   tournament_id: t-open
                   nickname: "{uuid}"
               scarce:
-                summary: Турнір CS2 на 2 місця — для гонки й 409
+                summary: Турнір на 10 місць — для гонки й 409
                 value:
-                  tournament_id: t-cs2
+                  tournament_id: t-scarce
                   nickname: "{uuid}"
-                x-capacity: 2
+                x-capacity: 10
               missing:
                 summary: Такого турніру немає — 404
                 value:
@@ -435,6 +439,106 @@ paths:
         "422":
           $ref: "#/components/responses/Unprocessable"
 
+  /v1/registrations/{id}/payments:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      tags:
+        - operations
+      operationId: payRegistration
+      summary: Сплатити внесок — довга операція, 202
+      description: |
+        В одній транзакції створює операцію (pending) і подію payment.requested у таблиці вихідних подій.
+        До платіжного шлюзу звертається обробник події, тому відповідь не чекає 2–6 с. Повтор із тим самим
+        Idempotency-Key повертає ту саму операцію. Сплатити можна лише власну реєстрацію в стані held;
+        друга оплата, поки перша не завершилась, — 409.
+      x-course: long-operation
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "202":
+          description: Операцію прийнято (або збережена відповідь на повтор із тим самим ключем)
+          headers:
+            Location:
+              description: Адреса операції
+              schema:
+                type: string
+              example: /v1/operations/op-6c1f0a2e-7b3d-4f55-9a43-2f1d0e9b8c71
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Operation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+  /v1/operations/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags:
+        - operations
+      operationId: getOperation
+      summary: Стан довгої операції (лише власнику)
+      description: pending → running → succeeded | failed. Поки стан не кінцевий, відповідь має Retry-After. Чужа операція — 404.
+      responses:
+        "200":
+          description: Поточний стан операції
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Operation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+  /v1/ws-tickets:
+    post:
+      tags:
+        - notifications
+      operationId: createWsTicket
+      summary: Одноразовий квиток підключення до /v1/ws (строк дії 30 с)
+      description: |
+        Квиток прив'язаний до користувача й сесії. Шлюз перевіряє квиток і Origin до прийняття з'єднання
+        /v1/ws?ticket=…; повідомлення шлюзу — {"type":"hello",…}, далі {"type":"notification","id","kind","data",
+        "created_at","event_id"}. Коди закриття: 1008 — вихід або сесію завершено, 1012 — шлюз зупиняється.
+      responses:
+        "201":
+          description: Квиток видано
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ticket
+                  - expires_at
+                  - url
+                properties:
+                  ticket:
+                    type: string
+                  expires_at:
+                    type: string
+                    format: date-time
+                  url:
+                    type: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -554,6 +658,16 @@ components:
           minLength: 3
           maxLength: 48
           pattern: '^[^\x00-\x1f\x7f]+$'
+        team_members:
+          type: array
+          description: Склад команди (лише з FEATURE_TEAMS=on, інакше 422)
+          minItems: 2
+          maxItems: 5
+          items:
+            type: string
+            minLength: 3
+            maxLength: 32
+            pattern: '^[^\x00-\x1f\x7f]+$'
     RegistrationUpdate:
       type: object
       description: Приймається лише nickname, будь-яке інше поле (власник, стан, версія) відхиляється з 422
@@ -629,6 +743,12 @@ components:
           type: string
         nickname:
           type: string
+        team_members:
+          type:
+            - array
+            - "null"
+          items:
+            type: string
         status:
           type: string
           enum:
@@ -645,6 +765,48 @@ components:
           type: string
           format: date-time
           description: Сплатити внесок до цього моменту
+    Operation:
+      type: object
+      required:
+        - id
+        - kind
+        - registration_id
+        - status
+        - version
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum:
+            - payment
+        registration_id:
+          type: string
+        status:
+          type: string
+          enum:
+            - pending
+            - running
+            - succeeded
+            - failed
+        version:
+          type: integer
+        attempts:
+          type: integer
+        result:
+          type:
+            - object
+            - "null"
+        error:
+          type:
+            - object
+            - "null"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
 
   responses:
     BadRequest:

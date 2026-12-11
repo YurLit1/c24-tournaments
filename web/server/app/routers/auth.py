@@ -18,8 +18,8 @@ async def login(body: LoginIn) -> JSONResponse:
 
 
 @router.post("/auth/logout", status_code=204)
-async def logout(token: str = Depends(bearer_token), _: dict[str, Any] = Depends(current_user)) -> Response:
-    await auth.logout(token)
+async def logout(token: str = Depends(bearer_token), user: dict[str, Any] = Depends(current_user)) -> Response:
+    await auth.logout(token, user["id"])
     return Response(status_code=204)
 
 

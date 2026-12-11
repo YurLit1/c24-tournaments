@@ -16,6 +16,14 @@ web:
     app-a: app-a
     app-b: app-b
     postgres: postgres
+    publisher: publisher
+    worker: worker
+    gateway-a: gateway-a
+    gateway-b: gateway-b
+  gateways:
+    - ws://localhost:8091
+    - ws://localhost:8092
+  simulator_down: "/admin/unavailable?seconds={seconds}"
   log_fields:
     time: time
     instance: instance
@@ -31,6 +39,8 @@ dpc:
     ray-head: ray-head
     ray-worker: ray-worker
     api: api
+    stream: stream
+    spark-worker-1: spark-worker-1
   load_s: 10
   resource:
     path: /v1/player-rating/u-player1
@@ -41,6 +51,15 @@ dpc:
     modes:
       param: mode
       values: [none, lock, local]
+  reports:
+    wait_field: state
+    field: rows
+    keys: [mode, hero, rank]
+    tolerance: 1.0e-9
+  panel:
+    field: windows
+    keys: [hero, window_start]
+    ignore_fields: [batch_id, written_at]
 
 scenario:
   - name: web-register
@@ -50,7 +69,7 @@ scenario:
     path: /v1/registrations
     body:
       tournament_id: t-dota
-      nickname: joint-check
+      nickname: "{uuid}"
     idempotent: true
     status: 201
     save: registration

@@ -5,6 +5,7 @@ from typing import Any
 from ..core import db
 from ..core.problems import Problem
 from ..repositories import users
+from . import events
 
 TOKEN_TTL_HOURS = 8
 
@@ -28,9 +29,12 @@ async def login(login: str, password: str) -> dict[str, Any]:
     return {"access_token": token, "token_type": "Bearer", "expires_at": session["expires_at"]}
 
 
-async def logout(token: str) -> None:
+async def logout(token: str, user_id: str) -> None:
+    session = token_hash(token)
     async with db.connection() as conn:
-        await users.delete_session(conn, token_hash(token))
+        async with conn.transaction():
+            await users.delete_session(conn, session)
+            await events.session_revoked(conn, user_id, session)
 
 
 async def user_by_token(token: str) -> dict[str, Any]:
