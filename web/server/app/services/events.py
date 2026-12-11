@@ -21,6 +21,11 @@ async def notify(conn: AsyncConnection, user_id: str, type_: str, data: dict[str
     await outbox.add(conn, config.NOTIFICATIONS_TOPIC, "notification", "user", user_id, row["id"], payload)
 
 
+async def session_revoked(conn: AsyncConnection, user_id: str, session_hash: str) -> None:
+    await outbox.add(conn, config.NOTIFICATIONS_TOPIC, "session.revoked", "user", user_id, 1,
+                     {"user_id": user_id, "session": session_hash})
+
+
 def envelope(row: dict[str, Any]) -> dict[str, Any]:
     occurred: datetime = row["occurred_at"]
     return {"id": str(row["id"]), "type": row["type"], "entity_type": row["entity_type"],

@@ -18,6 +18,11 @@ web:
     postgres: postgres
     publisher: publisher
     worker: worker
+    gateway-a: gateway-a
+    gateway-b: gateway-b
+  gateways:
+    - ws://localhost:8091
+    - ws://localhost:8092
   simulator_down: "/admin/unavailable?seconds={seconds}"
   log_fields:
     time: time

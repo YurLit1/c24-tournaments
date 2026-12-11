@@ -6,8 +6,8 @@ from fastapi.responses import JSONResponse
 
 from ..core.problems import MEDIA_TYPE
 from ..schemas import ID
-from ..services import payments
-from .deps import current_user
+from ..services import payments, tickets
+from .deps import bearer_token, current_user
 
 router = APIRouter(prefix="/v1")
 
@@ -36,3 +36,9 @@ async def operation(op_id: Annotated[str, Path(max_length=64, pattern=ID)],
     op = await payments.get_operation(user["id"], op_id)
     headers = {} if op["status"] in FINAL else {"Retry-After": str(payments.RETRY_AFTER_S)}
     return JSONResponse(jsonable_encoder(op), headers=headers)
+
+
+@router.post("/ws-tickets", status_code=201)
+async def ws_ticket(token: str = Depends(bearer_token), user: dict[str, Any] = Depends(current_user)) -> JSONResponse:
+    return JSONResponse(jsonable_encoder(await tickets.issue(user["id"], token)), status_code=201,
+                        headers={"Cache-Control": "no-store"})

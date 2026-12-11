@@ -80,6 +80,8 @@ services:
     depends_on:
       - app-a
       - app-b
+      - gateway-a
+      - gateway-b
     restart: unless-stopped
 
   broker:
@@ -132,6 +134,28 @@ services:
       <<: *server-env
       INSTANCE: worker
       GROUP_ID: worker
+    depends_on: *after-broker
+
+  gateway-a:
+    <<: *server
+    command: ["uvicorn", "app.gateway:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+    environment:
+      <<: *server-env
+      INSTANCE: gateway-a
+      GROUP_ID: gateway-a
+    ports:
+      - "${GATEWAY_A_PORT:-8091}:8000"
+    depends_on: *after-broker
+
+  gateway-b:
+    <<: *server
+    command: ["uvicorn", "app.gateway:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+    environment:
+      <<: *server-env
+      INSTANCE: gateway-b
+      GROUP_ID: gateway-b
+    ports:
+      - "${GATEWAY_B_PORT:-8092}:8000"
     depends_on: *after-broker
 
   external-sim:

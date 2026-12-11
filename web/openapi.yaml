@@ -26,6 +26,8 @@ tags:
     description: Матчі, результат фіксує організатор
   - name: operations
     description: Оплата внеску — довга операція (ЛР4)
+  - name: notifications
+    description: Сповіщення через WebSocket (ЛР5)
 
 paths:
   /health:
@@ -505,6 +507,37 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/Unprocessable"
+  /v1/ws-tickets:
+    post:
+      tags:
+        - notifications
+      operationId: createWsTicket
+      summary: Одноразовий квиток підключення до /v1/ws (строк дії 30 с)
+      description: |
+        Квиток прив'язаний до користувача й сесії. Шлюз перевіряє квиток і Origin до прийняття з'єднання
+        /v1/ws?ticket=…; повідомлення шлюзу — {"type":"hello",…}, далі {"type":"notification","id","kind","data",
+        "created_at","event_id"}. Коди закриття: 1008 — вихід або сесію завершено, 1012 — шлюз зупиняється.
+      responses:
+        "201":
+          description: Квиток видано
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ticket
+                  - expires_at
+                  - url
+                properties:
+                  ticket:
+                    type: string
+                  expires_at:
+                    type: string
+                    format: date-time
+                  url:
+                    type: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 
 components:
   securitySchemes:
