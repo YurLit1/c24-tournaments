@@ -309,6 +309,35 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
 
+  /v1/panel:
+    get:
+      tags: [dpc]
+      operationId: getPanel
+      summary: Фіналізовані вікна потокового розрахунку — перемоги героя за годину (ЛР5)
+      security: [{ Bearer: [] }]
+      responses:
+        '200':
+          description: Лише вікна, які більше не оновлюються
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Panel' }
+        '401': { $ref: '#/components/responses/Problem' }
+
+  /v1/panel/batch:
+    get:
+      tags: [dpc]
+      operationId: getPanelBatch
+      summary: Той самий розрахунок пакетно, для порівняння з потоком
+      security: [{ Bearer: [] }]
+      responses:
+        '200':
+          description: Вікна пакетного розрахунку
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Panel' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+
   /internal/effects:
     post:
       tags: [dpc]
@@ -502,6 +531,23 @@ components:
               games: { type: integer }
               wins: { type: integer }
               win_share: { type: number }
+
+    Panel:
+      type: object
+      required: [windows]
+      properties:
+        last_batch_id: { type: [integer, 'null'] }
+        windows:
+          type: array
+          items:
+            type: object
+            properties:
+              hero: { type: string }
+              window_start: { type: string, format: date-time }
+              window_end: { type: string, format: date-time }
+              wins: { type: integer }
+              batch_id: { type: integer }
+              written_at: { type: string, format: date-time }
 
     EffectDecision:
       type: object

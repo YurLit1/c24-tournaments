@@ -1,16 +1,18 @@
 from typing import Any
 
 from psycopg import AsyncConnection
+from psycopg.types.json import Jsonb
 
-COLUMNS = "id, tournament_id, nickname, status, version, created_at, expires_at"
+COLUMNS = "id, tournament_id, nickname, team_members, status, version, created_at, expires_at"
 
 
 async def create(conn: AsyncConnection, user_id: str, tournament_id: str, nickname: str,
-                 hold_minutes: int) -> dict[str, Any]:
+                 hold_minutes: int, team_members: list[str] | None = None) -> dict[str, Any]:
     cur = await conn.execute(
-        "INSERT INTO registration (user_id, tournament_id, nickname, status, expires_at) "
-        "VALUES (%s, %s, %s, 'held', now() + make_interval(mins => %s)) "
-        f"RETURNING {COLUMNS}", (user_id, tournament_id, nickname, hold_minutes))
+        "INSERT INTO registration (user_id, tournament_id, nickname, team_members, status, expires_at) "
+        "VALUES (%s, %s, %s, %s, 'held', now() + make_interval(mins => %s)) "
+        f"RETURNING {COLUMNS}",
+        (user_id, tournament_id, nickname, Jsonb(team_members) if team_members else None, hold_minutes))
     return await cur.fetchone()
 
 

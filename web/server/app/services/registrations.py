@@ -4,7 +4,7 @@ from typing import Any, NamedTuple
 from fastapi.encoders import jsonable_encoder
 from psycopg import AsyncConnection, errors
 
-from ..core import db
+from ..core import config, db
 from ..core.problems import Problem
 from ..repositories import registrations, tournaments
 from ..schemas import RegistrationCreate, RegistrationUpdate
@@ -27,12 +27,16 @@ async def list_tournaments() -> list[dict[str, Any]]:
 
 
 async def _register(conn: AsyncConnection, user_id: str, body: RegistrationCreate) -> dict[str, Any]:
+    if body.team_members and not config.FEATURE_TEAMS:
+        raise Problem(422, "teams-disabled", "Team registration is not enabled",
+                      "team_members is accepted only when FEATURE_TEAMS=on")
     if not await tournaments.take_slot(conn, body.tournament_id):
         if not await tournaments.exists(conn, body.tournament_id):
             raise Problem(404, "tournament-not-found", "Tournament not found", f"No tournament {body.tournament_id}")
         raise Problem(409, "no-free-slots", "No free slots", "Registration is closed or all slots are taken")
     try:
-        return await registrations.create(conn, user_id, body.tournament_id, body.nickname, HOLD_MINUTES)
+        return await registrations.create(conn, user_id, body.tournament_id, body.nickname, HOLD_MINUTES,
+                                          body.team_members)
     except errors.UniqueViolation:
         raise Problem(409, "nickname-taken", "Nickname is taken",
                       "Another active registration of this tournament uses this nickname")
@@ -42,7 +46,7 @@ async def _register(conn: AsyncConnection, user_id: str, body: RegistrationCreat
 
 async def create(user_id: str, body: RegistrationCreate, key: str | None, path: str) -> Outcome:
     key = idempotency.check_key(key)
-    request_hash = idempotency.fingerprint(body.model_dump())
+    request_hash = idempotency.fingerprint(body.model_dump(exclude_none=True))
     async with db.connection() as conn:
         async with conn.transaction():
             saved = await idempotency.claim(conn, user_id, OPERATION, key, request_hash)

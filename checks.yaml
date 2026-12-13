@@ -39,6 +39,7 @@ dpc:
     ray-head: ray-head
     ray-worker: ray-worker
     api: api
+    stream: stream
     spark-worker-1: spark-worker-1
   load_s: 10
   resource:
@@ -55,6 +56,10 @@ dpc:
     field: rows
     keys: [mode, hero, rank]
     tolerance: 1.0e-9
+  panel:
+    field: windows
+    keys: [hero, window_start]
+    ignore_fields: [batch_id, written_at]
 
 scenario:
   - name: web-register
