@@ -338,6 +338,123 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
 
+  /v1/coordinator:
+    get:
+      tags: [dpc]
+      operationId: getCoordinator
+      summary: Власник ролі «сервіс добору суперників регіону» і покоління (ЛР6)
+      description: Власник — значення ключа ролі в etcd, покоління — create_revision цього ключа.
+      security: [{ Bearer: [] }]
+      responses:
+        '200':
+          description: Поточний власник
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [role, owner, generation]
+                properties:
+                  role: { type: string }
+                  owner: { type: [string, 'null'] }
+                  generation: { type: [integer, 'null'] }
+              examples:
+                owner: { value: { role: matchmaker-eu, owner: coordinator-a, generation: 6 } }
+        '401': { $ref: '#/components/responses/Problem' }
+
+  /v1/history:
+    get:
+      tags: [dpc]
+      operationId: getHistory
+      summary: Зареєстровані покоління та історія записів «призначення гравця в матч»
+      security: [{ Bearer: [] }]
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 1000, default: 200 }
+      responses:
+        '200':
+          description: Покоління й останні операції
+          content:
+            application/json:
+              schema: { type: object }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+
+  /v1/history/check:
+    get:
+      tags: [dpc]
+      operationId: checkHistory
+      summary: Перевірка історії — немає прийнятих записів старого покоління після реєстрації нового
+      security: [{ Bearer: [] }]
+      responses:
+        '200':
+          description: Результат перевірки
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok: { type: boolean }
+                  stale_accepted: { type: integer }
+                  accepted: { type: integer }
+                  generations: { type: integer }
+        '401': { $ref: '#/components/responses/Problem' }
+
+  /internal/generations:
+    post:
+      tags: [dpc]
+      operationId: registerGeneration
+      summary: Новий власник реєструє своє покоління на ресурсі
+      security: [{ Bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [owner, generation]
+              properties:
+                owner: { type: string }
+                generation: { type: integer, minimum: 1 }
+      responses:
+        '201':
+          description: Покоління зареєстровано
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+
+  /internal/assignments:
+    post:
+      tags: [dpc]
+      operationId: assignPlayer
+      summary: Захищений запис — призначення гравця в матч
+      description: |
+        Покоління перевіряється в одній транзакції з предметною зміною та записом історії. Приймається
+        лише поточне зареєстроване покоління; застаріле чи незареєстроване — 409, запис у історії з accepted=false.
+      security: [{ Bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [owner, generation, player_id, match_id]
+              properties:
+                owner: { type: string }
+                generation: { type: integer, minimum: 1 }
+                player_id: { type: string }
+                match_id: { type: string }
+      responses:
+        '200':
+          description: Запис прийнято
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: Покоління застаріле або не зареєстроване, запис відхилено
+        '422': { $ref: '#/components/responses/Problem' }
+
   /internal/effects:
     post:
       tags: [dpc]

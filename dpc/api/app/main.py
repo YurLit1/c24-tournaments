@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .core import config, db, middleware, problems
 from .core.jsonlog import log
-from .routers import compute, effects, match_results, ratings, reports, service
+from .routers import compute, coordination, effects, match_results, ratings, reports, service
 from .services import intake
 
 
@@ -33,5 +33,5 @@ app.add_middleware(
     expose_headers=["Location", "Retry-After", "X-Request-ID"],
 )
 problems.install(app)
-for module in (service, match_results, ratings, compute, effects, reports):
+for module in (service, match_results, ratings, compute, effects, reports, coordination):
     app.include_router(module.router)

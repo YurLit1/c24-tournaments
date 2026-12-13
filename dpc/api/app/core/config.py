@@ -41,3 +41,8 @@ FAULT_DIR = os.environ.get("FAULT_DIR", "/faults")
 
 RUNNER_URL = os.environ.get("RUNNER_URL", "http://localhost:8280")
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
+
+ETCD_URL = os.environ.get("ETCD_URL", "http://localhost:2379")
+ROLE = os.environ.get("ROLE", "matchmaker-eu")
+ROLE_KEY = os.environ.get("ROLE_KEY", "/roles/matchmaker-eu")
+FENCING = os.environ.get("FENCING", "on") == "on"
