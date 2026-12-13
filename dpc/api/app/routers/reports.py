@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 
 from ..core.auth import require_token
-from ..services import reports
+from ..services import panel, reports
 
 router = APIRouter(prefix="/v1", dependencies=[Depends(require_token)])
 
@@ -22,3 +22,13 @@ async def report() -> dict[str, Any]:
 @router.get("/reports/main/reference")
 async def reference() -> dict[str, Any]:
     return reports.reference()
+
+
+@router.get("/panel")
+async def stream_panel() -> dict[str, Any]:
+    return await panel.streamed()
+
+
+@router.get("/panel/batch")
+async def batch_panel() -> dict[str, Any]:
+    return panel.batch()

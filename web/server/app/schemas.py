@@ -1,3 +1,5 @@
+from typing import Annotated
+
 from pydantic import BaseModel, ConfigDict, Field
 
 ID = r"^[A-Za-z0-9._:-]+$"
@@ -14,6 +16,8 @@ class RegistrationCreate(BaseModel):
 
     tournament_id: str = Field(min_length=1, max_length=64, pattern=ID)
     nickname: str = Field(min_length=3, max_length=48, pattern=TEXT)
+    team_members: list[Annotated[str, Field(min_length=3, max_length=32, pattern=TEXT)]] | None = Field(
+        default=None, min_length=2, max_length=5)
 
 
 class RegistrationUpdate(BaseModel):

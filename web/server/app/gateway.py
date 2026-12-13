@@ -8,7 +8,7 @@ from typing import Any
 from aiokafka.structs import ConsumerRecord
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
-from .core import broker, config, db, metrics, middleware, problems
+from .core import broker, config, db, lifecycle, metrics, middleware, problems
 from .core.jsonlog import log
 from .routers import service
 from .services import tickets
@@ -98,13 +98,16 @@ async def _check_sessions_forever() -> None:
 
 async def _close_all_gradually() -> None:
     for conn in _all():
-        await conn.close(1001, "gateway stopping")
+        await conn.close(1012, "service restart")
         await asyncio.sleep(CLOSE_STEP_S)
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     await db.open_pool(size=4)
+    loop = asyncio.get_running_loop()
+    lifecycle.install_sigterm(loop)
+    lifecycle.on_drain(lambda: loop.create_task(_close_all_gradually()))
     tasks = [asyncio.create_task(_read_forever()), asyncio.create_task(_check_sessions_forever())]
     log("gateway.started")
 
@@ -129,6 +132,9 @@ app.include_router(metrics.router)
 @app.websocket("/v1/ws")
 async def notifications(socket: WebSocket) -> None:
     origin = socket.headers.get("origin")
+    if lifecycle.is_draining():
+        await socket.close(code=1012)
+        return
     if origin not in config.CLIENT_ORIGINS:
         log("ws.rejected", reason="origin", origin=origin)
         await socket.close(code=1008)
