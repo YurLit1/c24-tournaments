@@ -41,3 +41,13 @@ class ComputeIn(BaseModel):
         if self.method == "simpson" and self.n % 2:
             raise ValueError("simpson needs an even n")
         return self
+
+
+class GenerationIn(BaseModel):
+    owner: str = Field(min_length=1, max_length=64, pattern=ID)
+    generation: int = Field(ge=1)
+
+
+class AssignmentIn(GenerationIn):
+    player_id: str = Field(min_length=1, max_length=64, pattern=ID)
+    match_id: str = Field(min_length=1, max_length=64, pattern=ID)

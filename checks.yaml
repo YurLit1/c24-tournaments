@@ -41,6 +41,8 @@ dpc:
     api: api
     stream: stream
     spark-worker-1: spark-worker-1
+    coordinator-a: coordinator-a
+    coordinator-b: coordinator-b
   load_s: 10
   resource:
     path: /v1/player-rating/u-player1
@@ -60,6 +62,13 @@ dpc:
     field: windows
     keys: [hero, window_start]
     ignore_fields: [batch_id, written_at]
+  coordinators:
+    coordinator-a: coordinator-a
+    coordinator-b: coordinator-b
+  lease_ttl_s: 5
+  history:
+    check: /v1/history/check
+    ok_field: ok
 
 scenario:
   - name: web-register
